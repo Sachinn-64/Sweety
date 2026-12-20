@@ -66,6 +66,14 @@ Sign in as the doctor to open **Patient reports**. Replace `assign` with `revoke
 
 [Login](docs/screenshots/login.png) · [Desktop journal](docs/screenshots/journal.png) · [Mobile journal](docs/screenshots/journal-mobile.png)
 
+### Glucose trend
+
+![Previous-month glucose line chart with sample readings](docs/screenshots/glucose-chart.png)
+
+### Doctor reports
+
+![Doctor dashboard showing an assigned patient's read-only reports](docs/screenshots/doctor-reports.png)
+
 ## Tests
 
 ```sh
