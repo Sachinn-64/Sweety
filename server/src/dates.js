@@ -8,7 +8,7 @@ export function createCalendar(timeZone) {
     day: '2-digit',
   });
 
-  return () => format.format(new Date());
+  return (instant = new Date()) => format.format(instant);
 }
 
 export function validateDate(value, today) {

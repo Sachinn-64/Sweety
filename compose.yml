@@ -1,3 +1,10 @@
+x-app-environment: &app-environment
+  PORT: 3000
+  DATABASE_URL: postgresql://sweety:sweety_local@postgres:5432/sweety
+  REDIS_URL: redis://redis:6379
+  APP_TIME_ZONE: ${APP_TIME_ZONE:-Asia/Kolkata}
+  COOKIE_SECURE: 'false'
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -15,5 +22,43 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7.4-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment: *app-environment
+    ports:
+      - '127.0.0.1:${SWEETY_PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3000/api/health").then(r => { if (!r.ok) process.exitCode = 1 })']
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  worker:
+    build: .
+    environment: *app-environment
+    command: ['node', 'server/scripts/reminders.js']
+    depends_on:
+      app:
+        condition: service_healthy
+
 volumes:
   sweety-data:
+  redis-data:

@@ -2,7 +2,9 @@
   "name": "sweety",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20.19.0" },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev:server": "node --env-file=.env --watch server/src/index.js",
@@ -11,18 +13,28 @@
     "build": "vite build --config client/vite.config.js",
     "db:migrate": "node --env-file=.env server/scripts/migrate.js",
     "db:seed": "node --env-file=.env server/scripts/seed.js",
+    "doctor:access": "node --env-file=.env server/scripts/doctor.js",
+    "reminders:worker": "node --env-file=.env server/scripts/reminders.js",
     "test": "node --test server/test/*.test.js",
+    "test:frontend": "vitest run --config client/vite.config.js",
     "test:integration": "node --env-file=.env --test server/test/integration/*.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "bullmq": "^5",
     "express": "^5.1.0",
+    "ioredis": "^5",
     "pg": "^8.16.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6",
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
     "@vitejs/plugin-react": "^5.0.0",
-    "vite": "^7.0.0"
+    "jsdom": "^26",
+    "vite": "^7.0.0",
+    "vitest": "^3"
   }
 }

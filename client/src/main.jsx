@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
+import { DoctorJournal } from './DoctorJournal.jsx';
 import { AuthForm } from './Forms.jsx';
 import { Journal } from './Journal.jsx';
 import './styles.css';
@@ -46,7 +47,7 @@ function App() {
       </header>
       {error && <p className="global-error error" role="alert">{error}</p>}
       {loading ? <p className="global-error" role="status">Opening Sweety…</p> : user
-        ? <Journal onExpired={clearUser} />
+        ? (user.role === 'doctor' ? <DoctorJournal onExpired={clearUser} /> : <Journal onExpired={clearUser} />)
         : <AuthForm onLogin={(account) => { setError(''); setUser(account); }} />}
     </>
   );

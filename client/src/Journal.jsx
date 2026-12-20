@@ -3,41 +3,7 @@ import { SLOTS } from '../../shared/slots.js';
 import { api } from './api.js';
 import { ReadingForm } from './Forms.jsx';
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-});
-const asDate = (value) => new Date(value + 'T00:00:00Z');
-const periods = [
-  ['daily', 'Daily'],
-  ['monthToDate', 'Month to date'],
-  ['monthly', 'Previous month'],
-];
-
-function offsetDate(date, days) {
-  const next = asDate(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next.getUTCFullYear() >= 1 ? next.toISOString().slice(0, 10) : date;
-}
-
-function Summary({ title, report }) {
-  const range = report.start === report.end
-    ? dateFormat.format(asDate(report.start))
-    : dateFormat.formatRange(asDate(report.start), asDate(report.end));
-  return (
-    <section className="panel summary">
-      <h2>{title}</h2>
-      <p className="range">{range}</p>
-      {report.count ? (
-        <dl className="stats">
-          <div className="average"><dt>Average</dt><dd>{report.average.toFixed(1)} <small>mg/dl</small></dd></div>
-          <div><dt>Low</dt><dd>{report.lowest}</dd></div>
-          <div><dt>High</dt><dd>{report.highest}</dd></div>
-          <div><dt>Readings</dt><dd>{report.count}</dd></div>
-        </dl>
-      ) : <p className="empty-summary">No readings in this period yet.</p>}
-    </section>
-  );
-}
+import { formatDate, ReadingTrend, ReportDate, ReportSummaries } from './Reports.jsx';
 
 export function Journal({ onExpired }) {
   const [date, setDate] = useState('');
@@ -124,31 +90,19 @@ export function Journal({ onExpired }) {
     <main className="journal">
       <div className="journal-heading">
         <h1>Glucose journal</h1>
-        {data && (
-          <div className="date-tools">
-            <label htmlFor="report-date">Report date</label>
-            <div className="date-controls">
-              <button className="secondary date-step" aria-label="Previous day" disabled={pendingDelete || selectedDate === '0001-01-01'} onClick={() => selectDate(offsetDate(selectedDate, -1))}>‹</button>
-              <input id="report-date" type="date" value={selectedDate} min="0001-01-01" max={data.today} disabled={pendingDelete} onChange={(event) => selectDate(event.target.value)} />
-              <button className="secondary date-step" aria-label="Next day" disabled={pendingDelete || selectedDate >= data.today} onClick={() => selectDate(offsetDate(selectedDate, 1))}>›</button>
-              <button className="secondary today-button" disabled={pendingDelete || selectedDate === data.today} onClick={() => selectDate(data.today)}>Today</button>
-            </div>
-          </div>
-        )}
+        {data && <ReportDate date={selectedDate} today={data.today} disabled={pendingDelete} onSelect={selectDate} />}
       </div>
       {loadError && <p className="error" role="alert">{loadError} <button className="text-button" onClick={reload}>Retry</button></p>}
       {!showingSelectedDate && !loadError && <p role="status">Loading your readings…</p>}
       {showingSelectedDate && (
         <>
-          <div className="summary-grid">
-            {periods.map(([key, title]) => <Summary key={key} title={title} report={data[key]} />)}
-          </div>
+          <ReportSummaries data={data} />
           <div className="journal-grid">
             <section className="panel daily-log" aria-labelledby="log-heading">
               <div className="log-heading">
                 <div>
                   <h2 id="log-heading">Daily readings</h2>
-                  <p className="range">{dateFormat.format(asDate(selectedDate))}</p>
+                  <p className="range">{formatDate(selectedDate)}</p>
                 </div>
                 <p className="slot-count">{data.daily.count} of 4 recorded</p>
               </div>
@@ -198,6 +152,7 @@ export function Journal({ onExpired }) {
               onExpired={onExpired}
             />
           </div>
+          <ReadingTrend data={data} />
         </>
       )}
     </main>

@@ -34,7 +34,7 @@ export function createAuth(pool, secureCookies) {
     const token = readToken(request);
     if (!token) throw new HttpError(401, 'Please log in to continue.');
     const { rows } = await pool.query(
-      `SELECT users.id, users.name, users.email FROM sessions
+      `SELECT users.id, users.name, users.email, users.role FROM sessions
        JOIN users ON users.id = sessions.user_id
        WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
       [tokenHash(token)],
@@ -53,7 +53,7 @@ export function createAuth(pool, secureCookies) {
     const hash = await bcrypt.hash(password, bcryptRounds);
     const { rows } = await pool.query(
       `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
+       ON CONFLICT (email) DO NOTHING RETURNING id, name, email, role`,
       [name, email, hash],
     );
     if (!rows[0]) throw new HttpError(409, 'An account already exists for this email.', 'email');
@@ -62,7 +62,7 @@ export function createAuth(pool, secureCookies) {
 
   routes.post('/login', async (request, response) => {
     const { email, password } = credentials(request.body);
-    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const { rows } = await pool.query('SELECT id, name, email, role, password_hash FROM users WHERE email = $1', [email]);
     const user = rows[0];
     const matches = await bcrypt.compare(password, user?.password_hash ?? missingUserHash);
     if (!user || !matches) throw new HttpError(401, 'Email or password is incorrect.');
@@ -75,7 +75,7 @@ export function createAuth(pool, secureCookies) {
       [tokenHash(token), user.id, new Date(Date.now() + lifetime)],
     );
     response.cookie(cookieName, token, { ...cookie, maxAge: lifetime });
-    response.json({ user: { id: user.id, name: user.name, email: user.email } });
+    response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   });
 
   routes.get('/me', requireUser, (request, response) => response.json({ user: request.user }));
@@ -87,4 +87,11 @@ export function createAuth(pool, secureCookies) {
   });
 
   return { routes, requireUser };
+}
+
+export function requireRole(role) {
+  return (request, _response, next) => {
+    if (request.user.role !== role) throw new HttpError(403, 'This account cannot access that feature.');
+    next();
+  };
 }

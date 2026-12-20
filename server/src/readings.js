@@ -44,6 +44,9 @@ async function saveReading(pool, userId, { date, slot, value }, id) {
     if (!result.rows[0]) throw new HttpError(404, 'Reading not found.');
     return result.rows[0];
   } catch (error) {
+    if (error.code === '23514' && error.constraint === 'readings_patient_role_check') {
+      throw new HttpError(403, 'This account cannot access that feature.');
+    }
     if (error.code !== '23505' || error.constraint !== 'readings_user_date_slot_key') throw error;
     if (id === undefined) {
       const { rows } = await pool.query(
@@ -57,17 +60,32 @@ async function saveReading(pool, userId, { date, slot, value }, id) {
   }
 }
 
+function pageNumber(value, field, maximum) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) < 1 || Number(value) > maximum) {
+    throw new HttpError(400, `Use a whole number from 1 to ${maximum} for ${field}.`, field);
+  }
+  return Number(value);
+}
+
 export function createReadingsRouter(pool, today) {
   const routes = Router();
 
   routes.get('/', async (request, response) => {
     const date = request.query.date === undefined ? null : validateDate(request.query.date, today());
+    const paginate = request.query.page !== undefined || request.query.limit !== undefined;
+    const params = [request.user.id, date];
+    const page = paginate ? pageNumber(request.query.page ?? '1', 'page', 2147483647) : 1;
+    const limit = paginate ? pageNumber(request.query.limit ?? '20', 'limit', 100) : 0;
+    if (paginate) params.push(limit + 1, (page - 1) * limit);
     const { rows } = await pool.query(
       `SELECT ${readingFields} FROM readings WHERE user_id = $1
-       AND ($2::date IS NULL OR date = $2) ORDER BY date DESC, ${slotOrder}`,
-      [request.user.id, date],
+       AND ($2::date IS NULL OR date = $2) ORDER BY date DESC, ${slotOrder}
+       ${paginate ? 'LIMIT $3 OFFSET $4' : ''}`,
+      params,
     );
-    response.json({ readings: rows });
+    response.json(paginate
+      ? { readings: rows.slice(0, limit), pagination: { page, limit, hasNext: rows.length > limit } }
+      : { readings: rows });
   });
 
   routes.post('/', async (request, response) => {

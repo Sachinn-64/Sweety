@@ -167,6 +167,23 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 .notice { color: #3b5d3c; background: #e9f2e7; }
 .daily-log > .notice, .daily-log > .error { margin-top: 14px; }
 .journal > .error { margin-bottom: 14px; }
+.patient-picker, .chart-period { display: grid; gap: 5px; }
+.patient-picker { min-width: 0; width: min(100%, 320px); }
+.patient-heading { margin-bottom: 14px; }
+.patient-log, .reading-trend { margin-top: 14px; }
+.patient-log .slot-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+.patient-log .slot-value { grid-row: auto; }
+.trend-plot { display: block; width: 100%; height: auto; }
+.trend-plot line { stroke: var(--border); }
+.trend-plot text { fill: var(--muted); font-size: 17px; }
+.trend-plot polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trend-plot circle { fill: var(--accent); }
+.trend-dates { display: flex; justify-content: space-between; gap: 8px; padding-inline: 7.3% 2.3%; color: var(--muted); font-size: .8rem; }
+.trend-data { margin-top: 14px; font-size: .85rem; }
+.trend-data summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
+.trend-data table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.trend-data :is(th, td) { padding: 6px; border-bottom: 1px solid var(--border); text-align: left; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 760px) {
   .header-inner, .journal, .auth-layout, .global-error { width: calc(100% - 36px); }

@@ -1,16 +1,18 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createAuth } from './auth.js';
+import { createAuth, requireRole } from './auth.js';
 import { createCalendar } from './dates.js';
+import { createDoctorRouter } from './doctor.js';
 import { errorHandler, HttpError } from './errors.js';
 import { createReadingsRouter } from './readings.js';
-import { createReportsRouter } from './reports.js';
+import { createReportHandler } from './reports.js';
 
 const clientDirectory = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 
 export function createApp({
   pool,
+  reportCache,
   timeZone = process.env.APP_TIME_ZONE ?? 'Asia/Kolkata',
   secureCookies = process.env.COOKIE_SECURE === 'true',
 }) {
@@ -32,8 +34,9 @@ export function createApp({
     response.json({ status: 'ok' });
   });
   app.use('/api/auth', auth.routes);
-  app.use('/api/readings', auth.requireUser, createReadingsRouter(pool, today));
-  app.use('/api/reports', auth.requireUser, createReportsRouter(pool, today));
+  app.use('/api/readings', auth.requireUser, requireRole('patient'), createReadingsRouter(pool, today));
+  app.get('/api/reports', auth.requireUser, requireRole('patient'), createReportHandler(pool, today, reportCache));
+  app.use('/api/doctor', auth.requireUser, requireRole('doctor'), createDoctorRouter(pool, today, reportCache));
   app.use('/api', (_request, response) => {
     response.status(404).json({ message: 'Endpoint not found.' });
   });
