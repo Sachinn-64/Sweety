@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SLOTS } from '../../shared/slots.js';
 import { api } from './api.js';
 import { ReadingForm } from './Forms.jsx';
@@ -13,19 +13,25 @@ const periods = [
   ['monthly', 'Previous month'],
 ];
 
+function offsetDate(date, days) {
+  const next = asDate(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.getUTCFullYear() >= 1 ? next.toISOString().slice(0, 10) : date;
+}
+
 function Summary({ title, report }) {
   const range = report.start === report.end
     ? dateFormat.format(asDate(report.start))
     : dateFormat.formatRange(asDate(report.start), asDate(report.end));
   return (
     <section className="panel summary">
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <p className="range">{range}</p>
       {report.count ? (
         <dl className="stats">
-          <div><dt>Average</dt><dd>{report.average.toFixed(1)} <small>mg/dl</small></dd></div>
-          <div><dt>Highest</dt><dd>{report.highest}</dd></div>
-          <div><dt>Lowest</dt><dd>{report.lowest}</dd></div>
+          <div className="average"><dt>Average</dt><dd>{report.average.toFixed(1)} <small>mg/dl</small></dd></div>
+          <div><dt>Low</dt><dd>{report.lowest}</dd></div>
+          <div><dt>High</dt><dd>{report.highest}</dd></div>
           <div><dt>Readings</dt><dd>{report.count}</dd></div>
         </dl>
       ) : <p className="empty-summary">No readings in this period yet.</p>}
@@ -33,7 +39,7 @@ function Summary({ title, report }) {
   );
 }
 
-export function Journal({ user, onExpired }) {
+export function Journal({ onExpired }) {
   const [date, setDate] = useState('');
   const [data, setData] = useState(null);
   const [version, setVersion] = useState(0);
@@ -43,6 +49,8 @@ export function Journal({ user, onExpired }) {
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [quickAdd, setQuickAdd] = useState(null);
+  const valueRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,6 +74,7 @@ export function Journal({ user, onExpired }) {
     if (!value || value > data.today || value === selectedDate) return;
     setDate(value);
     setEditing(null);
+    setQuickAdd(null);
     setDeleting(null);
     setLoadError('');
     setActionError('');
@@ -74,6 +83,7 @@ export function Journal({ user, onExpired }) {
 
   function save(reading, wasEditing) {
     setEditing(null);
+    setQuickAdd(null);
     setDeleting(null);
     setActionError('');
     setDate(reading.date);
@@ -99,12 +109,13 @@ export function Journal({ user, onExpired }) {
     }
   }
 
-  function editReading(reading) {
+  function openEntry(reading, slot) {
     setEditing(reading);
+    setQuickAdd((current) => slot ? { slot, version: (current?.version ?? 0) + 1 } : null);
     setDeleting(null);
     setActionError('');
     setNotice('');
-    requestAnimationFrame(() => document.querySelector('.entry-panel input')?.focus());
+    requestAnimationFrame(() => valueRef.current?.focus());
   }
 
   const showingSelectedDate = data?.date === selectedDate;
@@ -112,15 +123,17 @@ export function Journal({ user, onExpired }) {
   return (
     <main className="journal">
       <div className="journal-heading">
-        <div>
-          <p className="eyebrow">Glucose journal</p>
-          <h1>Welcome, {user.name.split(/\s+/)[0]}.</h1>
-          <p className="subtitle">Review your readings and track your daily check-ins.</p>
-        </div>
+        <h1>Glucose journal</h1>
         {data && (
-          <label className="date-selector">Report date
-            <input type="date" value={selectedDate} max={data.today} disabled={pendingDelete} onChange={(event) => selectDate(event.target.value)} />
-          </label>
+          <div className="date-tools">
+            <label htmlFor="report-date">Report date</label>
+            <div className="date-controls">
+              <button className="secondary date-step" aria-label="Previous day" disabled={pendingDelete || selectedDate === '0001-01-01'} onClick={() => selectDate(offsetDate(selectedDate, -1))}>‹</button>
+              <input id="report-date" type="date" value={selectedDate} min="0001-01-01" max={data.today} disabled={pendingDelete} onChange={(event) => selectDate(event.target.value)} />
+              <button className="secondary date-step" aria-label="Next day" disabled={pendingDelete || selectedDate >= data.today} onClick={() => selectDate(offsetDate(selectedDate, 1))}>›</button>
+              <button className="secondary today-button" disabled={pendingDelete || selectedDate === data.today} onClick={() => selectDate(data.today)}>Today</button>
+            </div>
+          </div>
         )}
       </div>
       {loadError && <p className="error" role="alert">{loadError} <button className="text-button" onClick={reload}>Retry</button></p>}
@@ -131,11 +144,11 @@ export function Journal({ user, onExpired }) {
             {periods.map(([key, title]) => <Summary key={key} title={title} report={data[key]} />)}
           </div>
           <div className="journal-grid">
-            <section className="panel daily-log">
+            <section className="panel daily-log" aria-labelledby="log-heading">
               <div className="log-heading">
                 <div>
-                  <p className="eyebrow">Daily log</p>
-                  <h2>{dateFormat.format(asDate(selectedDate))}</h2>
+                  <h2 id="log-heading">Daily readings</h2>
+                  <p className="range">{dateFormat.format(asDate(selectedDate))}</p>
                 </div>
                 <p className="slot-count">{data.daily.count} of 4 recorded</p>
               </div>
@@ -145,18 +158,20 @@ export function Journal({ user, onExpired }) {
                   const reading = data.daily.readings.find((item) => item.slot === id);
                   return (
                     <li key={id}>
-                      <div className="slot">
-                        <span className={reading ? 'slot-dot recorded' : 'slot-dot'} aria-hidden="true" />
-                        <div><strong>{label}</strong><span>{reading ? `${reading.value} mg/dl` : 'No reading'}</span></div>
-                      </div>
-                      {reading && <div className="row-actions">
-                        <button className="text-button" disabled={pendingDelete} aria-label={`Edit ${label} reading`} onClick={() => editReading(reading)}>Edit</button>
+                      <strong className="slot-label">{label}</strong>
+                      <span className={reading ? 'slot-value' : 'slot-value unrecorded'}>{reading ? <>{reading.value} <small>mg/dl</small></> : 'No reading'}</span>
+                      {reading ? <div className="row-actions">
+                        <button className="text-button" disabled={pendingDelete} aria-label={`Edit ${label} reading`} onClick={() => openEntry(reading)}>Edit</button>
                         <button className="text-button danger" disabled={pendingDelete} aria-label={`Delete ${label} reading`} onClick={() => {
                           setDeleting({ ...reading, label });
                           setActionError('');
                           setNotice('');
                         }}>Delete</button>
-                      </div>}
+                      </div> : (
+                        <div className="row-actions">
+                          <button className="text-button" disabled={pendingDelete} aria-label={`Add ${label} reading`} onClick={() => openEntry(null, id)}>Add</button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -172,10 +187,12 @@ export function Journal({ user, onExpired }) {
               {notice && <p className="notice" role="status">{notice}</p>}
             </section>
             <ReadingForm
-              key={editing?.id ?? selectedDate}
+              key={editing?.id ?? (quickAdd ? `${selectedDate}:${quickAdd.version}` : selectedDate)}
               reading={editing}
               date={selectedDate}
               today={data.today}
+              slot={quickAdd?.slot ?? ''}
+              valueRef={valueRef}
               onSave={save}
               onCancel={() => setEditing(null)}
               onExpired={onExpired}

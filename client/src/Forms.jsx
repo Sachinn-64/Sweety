@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { SLOTS } from '../../shared/slots.js';
 import { api } from './api.js';
 
-function ErrorMessage({ error }) {
-  return error && <p className="error" role="alert">{error.message}</p>;
+function ErrorMessage({ error, id }) {
+  return error && <p className="error" id={id} role="alert">{error.message}</p>;
 }
 
-function fieldError(error, field) {
-  return error?.field === field || undefined;
+function fieldError(error, field, id) {
+  return error?.field === field ? { 'aria-invalid': true, 'aria-describedby': id } : {};
 }
 
 export function AuthForm({ onLogin }) {
@@ -42,29 +42,28 @@ export function AuthForm({ onLogin }) {
   return (
     <main className="auth-layout">
       <section className="auth-intro">
-        <p className="eyebrow">Your glucose journal</p>
-        <h1>Make a habit of checking in.</h1>
-        <p>Log up to four readings a day and see how they add up over the month.</p>
-        <div className="auth-slots">
-          {SLOTS.map(({ id, label }) => <span key={id}>{label}</span>)}
-        </div>
+        <h1>Blood glucose journal</h1>
+        <p>Record your readings throughout the day and review your daily and monthly summaries.</p>
+        <ul className="auth-slots" aria-label="Daily reading slots">
+          {SLOTS.map(({ id, label }) => <li key={id}>{label}</li>)}
+        </ul>
       </section>
       <section className="panel auth-panel">
         <h2>{register ? 'Create your account' : 'Log in to Sweety'}</h2>
         <form key={String(register)} onSubmit={submit}>
           {register && (
             <label>Name
-              <input name="name" autoComplete="name" required maxLength={80} aria-invalid={fieldError(error, 'name')} />
+              <input name="name" autoComplete="name" required maxLength={80} {...fieldError(error, 'name', 'auth-error')} />
             </label>
           )}
           <label>Email
-            <input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required aria-invalid={fieldError(error, 'email')} />
+            <input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required {...fieldError(error, 'email', 'auth-error')} />
           </label>
           <label>Password
-            <input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={8} aria-invalid={fieldError(error, 'password')} />
+            <input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 8 : undefined} {...fieldError(error, 'password', 'auth-error')} />
           </label>
           {notice && <p role="status" className="notice">{notice}</p>}
-          <ErrorMessage error={error} />
+          <ErrorMessage error={error} id="auth-error" />
           <button className="primary" disabled={pending}>
             {pending ? 'Please wait…' : register ? 'Create account' : 'Log in'}
           </button>
@@ -82,7 +81,7 @@ export function AuthForm({ onLogin }) {
   );
 }
 
-export function ReadingForm({ reading, date, today, onSave, onCancel, onExpired }) {
+export function ReadingForm({ reading, date, today, slot, valueRef, onSave, onCancel, onExpired }) {
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
   const [value, setValue] = useState(reading?.value ?? '');
@@ -109,25 +108,38 @@ export function ReadingForm({ reading, date, today, onSave, onCancel, onExpired 
 
   return (
     <section className="panel entry-panel" aria-labelledby="entry-heading">
-      <p className="eyebrow">Journal entry</p>
       <h2 id="entry-heading">{reading ? 'Edit reading' : 'Add a reading'}</h2>
       <form onSubmit={submit} noValidate>
-        <label>Date
-          <input name="date" type="date" defaultValue={reading?.date ?? date} max={today} aria-invalid={fieldError(error, 'date')} />
-        </label>
-        <label>Time slot
-          <select name="slot" defaultValue={reading?.slot ?? ''} aria-invalid={fieldError(error, 'slot')}>
+        <div className="form-field">
+          <label htmlFor="reading-date">Date</label>
+          <input id="reading-date" name="date" type="date" defaultValue={reading?.date ?? date} max={today} {...fieldError(error, 'date', 'reading-error')} />
+        </div>
+        <div className="form-field">
+          <label htmlFor="reading-slot">Time slot</label>
+          <select id="reading-slot" name="slot" defaultValue={reading?.slot ?? slot} {...fieldError(error, 'slot', 'reading-error')}>
             <option value="" disabled>Select a time slot</option>
             {SLOTS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
-        </label>
-        <label>Glucose value
+        </div>
+        <div className="form-field">
+          <label htmlFor="reading-value">Glucose value</label>
           <span className="value-input">
-            <input name="value" type="text" inputMode="numeric" placeholder="e.g. 105" value={value} onChange={(event) => setValue(event.target.value)} aria-invalid={fieldError(error, 'value')} />
-            <span>mg/dl</span>
+            <input
+              ref={valueRef}
+              id="reading-value"
+              name="value"
+              type="text"
+              inputMode="numeric"
+              placeholder="e.g. 105"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              aria-invalid={error?.field === 'value' || undefined}
+              aria-describedby={error?.field === 'value' ? 'reading-unit reading-error' : 'reading-unit'}
+            />
+            <span id="reading-unit">mg/dl</span>
           </span>
-        </label>
-        <ErrorMessage error={error} />
+        </div>
+        <ErrorMessage error={error} id="reading-error" />
         <button className="primary" disabled={pending}>{pending ? 'Saving…' : reading ? 'Save changes' : 'Save reading'}</button>
         {reading && <button type="button" className="secondary" disabled={pending} onClick={onCancel}>Cancel edit</button>}
       </form>

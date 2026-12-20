@@ -35,13 +35,18 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand"><span className="brand-mark" aria-hidden="true">✳</span> Sweety</div>
-          {user && <button className="secondary" onClick={logout} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>}
+          <div className="brand"><span className="brand-mark" aria-hidden="true" />Sweety</div>
+          {user && (
+            <div className="account">
+              <span className="account-name">{user.name}</span>
+              <button className="secondary" onClick={logout} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Log out'}</button>
+            </div>
+          )}
         </div>
       </header>
       {error && <p className="global-error error" role="alert">{error}</p>}
       {loading ? <p className="global-error" role="status">Opening Sweety…</p> : user
-        ? <Journal user={user} onExpired={clearUser} />
+        ? <Journal onExpired={clearUser} />
         : <AuthForm onLogin={(account) => { setError(''); setUser(account); }} />}
     </>
   );
